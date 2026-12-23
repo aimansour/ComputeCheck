@@ -1,3 +1,6 @@
+from contextlib import redirect_stderr, redirect_stdout
+from http.client import IncompleteRead
+import io
 import json
 import os
 from pathlib import Path
@@ -5,7 +8,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
+from computecheck.__main__ import main
 from computecheck.experiment import decide
 
 
@@ -17,15 +22,34 @@ def invoke(*args, **environment):
 
 def matrix():
     """Small decision fixtures. Only integration tests run the detector."""
-    return [
-        dict(revision=rev, mode=mode, requested=n,
-             trials=[{"observed": 4 if (rev, mode) == ("before", "auto") else n or 4}
-                     for _ in range(3)])
-        for rev in ("before", "after") for mode in ("auto", "cpu") for n in (1, 3, 8, 0)
-    ]
+    cases = []
+    for rev in ("before", "after"):
+        for mode in ("auto", "cpu"):
+            for n in (1, 3, 8, 0):
+                expected = n or 4
+                counts = [expected]
+                if mode == "auto":
+                    counts = [expected, 4] if rev == "before" else [4, expected]
+                trials = [dict(observed=counts[-1], handles=[dict(tasks=range(k)) for k in counts])
+                          for _ in range(3)]
+                cases.append(dict(revision=rev, mode=mode, requested=n, trials=trials))
+    return cases
 
 
 class DecisionTests(unittest.TestCase):
+    def test_unstable_discarded_cpu_is_inconclusive_despite_stable_primary(self):
+        cases = matrix()
+        cases[1]["trials"][0]["handles"][0]["tasks"] = [0]
+        self.assertEqual(decide(cases, None, 3), "inconclusive")
+        self.assertEqual(cases[1]["status"], "mismatch")
+
+    def test_unexpected_stable_discarded_cpu_refutes_historical_explanation(self):
+        cases = matrix()
+        for trial in cases[9]["trials"]:
+            trial["handles"][0]["tasks"] = [0]
+        self.assertEqual(decide(cases, None, 3), "not_reproduced")
+        self.assertEqual(cases[9]["status"], "match")
+
     def test_requires_every_case_once(self):
         cases = matrix()
         for incomplete in [[], cases[1:], cases + cases[:1], cases[1:] + cases[-1:]]:
@@ -60,6 +84,22 @@ class DecisionTests(unittest.TestCase):
 
 
 class CommandTests(unittest.TestCase):
+    def test_interrupted_download_is_inconclusive(self):
+        out, err = io.StringIO(), io.StringIO()
+        with (tempfile.TemporaryDirectory() as tmp,
+              patch.dict(os.environ, COMPUTECHECK_WORK=tmp),
+              patch.object(sys, "argv", ["computecheck", "reproduce", "--format", "json"]),
+              patch("shutil.which", return_value="cmake"),
+              patch("urllib.request.urlopen") as download,
+              redirect_stdout(out), redirect_stderr(err)):
+            stream = download.return_value.__enter__.return_value
+            stream.read.side_effect = IncompleteRead(b"part")
+            self.assertEqual(main(), 2)
+            self.assertFalse(list((Path(tmp) / "downloads").iterdir()))
+        self.assertEqual(json.loads(out.getvalue())["result"], "inconclusive")
+        self.assertIn("download", err.getvalue().lower())
+        self.assertNotIn("Traceback", err.getvalue())
+
     def test_unavailable_build_tool_returns_inconclusive_json(self):
         p = invoke("reproduce", "--format", "json", PATH="")
         self.assertEqual(p.returncode, 2)

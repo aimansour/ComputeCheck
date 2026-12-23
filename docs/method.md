@@ -33,6 +33,8 @@ Three fresh processes per condition yield 48 trials across 16 conditions. The 24
 
 The [adapter](../computecheck/crispasr.py) validates native evidence. The [decision function](../computecheck/core.py) compares stable positive counts with the expectation, without seeing a commit, engine name or device mode. The [experiment](../computecheck/experiment.py) checks the full matrix for missing or duplicate conditions. It then evaluates the single-revision or historical contract. Conflicting repetitions are inconclusive, even when two out of three agree.
 
+The historical test checks the other CPU handle separately. Its count must match the requested setting on the parent and the ggml default on the fix. Variation between trials on either handle makes the result inconclusive. An unexpected but stable count on the first handle refutes the historical explanation while leaving the primary worker comparison intact.
+
 Each version 1 JSON report records the build inputs, executable digests, environment and timings. Follow a measurement through these fields.
 
 - In `cases`, select a revision, mode and requested count. Each entry includes the effective expectation and the decision.
@@ -40,7 +42,7 @@ Each version 1 JSON report records the build inputs, executable digests, environ
 - Each task is an array of three integers in the order [task index, team size, Linux thread ID]. Scheduling can change the order of these arrays.
 - Setup time covers source preparation and compilation. Probe time covers the complete trial loop including process startup, temporary directories, graph execution and decoding. Both are elapsed times from a monotonic clock.
 
-Treat the working directory as local build state. For independent verification, use a new checkout or point COMPUTECHECK_WORK at a new empty directory. Expect machine identifiers such as CPU model and kernel version, timings, binary digests and thread IDs to vary between runs.
+The adapter verifies the archive and a second SHA-256 digest covering the extracted source tree. The latter hashes one line per file in relative path order, with the file digest, two spaces, the relative path and a newline. This catches accidental edits even when the download is intact. Treat compiled objects and CMake state as a trusted local cache. For independent verification, use a new checkout or point COMPUTECHECK_WORK at a new empty directory. Expect the CPU model, kernel version, timings, binary digests and thread IDs to vary between runs.
 
 ## Scope and extension points
 

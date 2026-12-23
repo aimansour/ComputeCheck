@@ -20,6 +20,8 @@ def decide(cases: list[dict], revision: str | None, repeats: int) -> str:
     """Annotate rows with independent decisions, then check the selected contract."""
     remaining = set(conditions(revision))
     mismatches = {}
+    control_failed = False
+    incomplete = False
     for case in cases:
         key = (case["revision"], case["mode"], case["requested"])
         if key not in remaining:
@@ -28,14 +30,29 @@ def decide(cases: list[dict], revision: str | None, repeats: int) -> str:
         expected = case["expected"] = case["requested"] or 4
         counts = [t["observed"] for t in case["trials"]]
         status = case["status"] = assess(expected, counts, repeats)
+        if status == "inconclusive":
+            incomplete = True
         if status == "mismatch":
             mismatches[key] = counts[0]
-    if remaining or any(c["status"] == "inconclusive" for c in cases):
+        # The first handle is a separate control for the historical explanation.
+        # It cannot change the primary worker-setting decision.
+        if case["mode"] == "auto":
+            other = [len(t["handles"][0]["tasks"]) for t in case["trials"]]
+            target = expected if case["revision"] == "before" else 4
+            control = assess(target, other, repeats)
+            if control == "inconclusive":
+                incomplete = True
+            if control == "mismatch":
+                control_failed = True
+            if control != "match":
+                case["control_issue"] = (f"First CPU handle expected {target}. "
+                                         f"Observed {', '.join(map(str, other))}. {control}.")
+    if remaining or incomplete:
         return "inconclusive"
     if revision:
         return "mismatch" if mismatches else "match"
     historical = {("before", "auto", n): 4 for n in (1, 3, 8)}
-    return "reproduced" if mismatches == historical else "not_reproduced"
+    return "reproduced" if mismatches == historical and not control_failed else "not_reproduced"
 
 
 def environment(work: Path) -> dict:

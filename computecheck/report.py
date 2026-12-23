@@ -20,6 +20,8 @@ def render(report: dict) -> str:
         observed = ", ".join(str(t["observed"]) for t in row["trials"])
         lines.append(f"{row['revision']}, {row['mode']}. Requested {row['requested']}. "
                      f"Expected {row['expected']}. Observed {observed}. {row['status']}.")
+        if "control_issue" in row:
+            lines.append(row["control_issue"])
     env = report["environment"]
     lines.extend([
         f"Setup took {report['setup_seconds']:.3f} seconds. "

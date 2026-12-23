@@ -3,8 +3,9 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from computecheck.crispasr import build, decode, measure, source
+from computecheck.crispasr import PINS, build, decode, digest, measure, source
 
 
 def handle(count):
@@ -17,6 +18,19 @@ def payload(*handles, mode="auto", requested=3):
 
 
 class ProtocolTests(unittest.TestCase):
+    def test_incomplete_extracted_cache_cannot_impersonate_a_verified_pin(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            project, rev, _ = PINS["before"]
+            (work / "downloads").mkdir()
+            archive = work / "downloads" / f"{rev}.tar.gz"
+            archive.write_bytes(b"test archive")
+            (work / rev).mkdir()
+            (work / rev / "extra.cpp").write_text("unexpected")
+            with patch.dict(PINS, before=(project, rev, digest(archive))):
+                with self.assertRaisesRegex(ValueError, "source tree"):
+                    source(work, "before")
+
     def test_last_handle_is_the_primary_not_the_first(self):
         for first, last in [(3, 4), (4, 3)]:
             data = payload(handle(first), handle(last))

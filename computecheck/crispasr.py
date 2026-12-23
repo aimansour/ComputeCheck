@@ -1,6 +1,7 @@
 """Build and observe the two pinned CrispASR CPU backends."""
 
 import hashlib
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path
@@ -19,6 +20,12 @@ PINS = {
     "ggml": ("ggml", "b2c04a757044b418009c9ec7b36485429f0b714e",
              "de25b1f87372f4dddde1611425c50f837f435a9dac84a2743569e096168e566f"),
 }
+# SHA-256 of sorted sha256sum lines for the regular files extracted from each pin.
+TREE_SHA256 = {
+    "before": "e864b2c79b1ab8f91b534fba12d8b4208561015b62ccab9466f326245a5ef33c",
+    "after": "dec25cf08f1b2d98e6bda74d1b9b76ebd3a9e5625108c7f9da0a97d956d79370",
+    "ggml": "adb73baec32eb3c6e1017b1cfdb60561d588f58c3f5e476d61807fed67e7c85e",
+}
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -28,6 +35,21 @@ def digest(path: Path) -> str:
         for chunk in iter(lambda: f.read(1024 * 1024), b""):
             value.update(chunk)
     return value.hexdigest()
+
+
+def verify_tree(root: Path, key: str) -> None:
+    """Reject drift in previously extracted sources, even with the original tarball."""
+    checksum = hashlib.sha256()
+    if root.is_symlink():
+        raise ValueError(f"Unexpected link in source tree at {root}")
+    for name in sorted(p.relative_to(root).as_posix() for p in root.rglob("*")):
+        path = root / name
+        if path.is_symlink():
+            raise ValueError(f"Unexpected link in source tree at {path}")
+        if path.is_file():
+            checksum.update(f"{digest(path)}  {name}\n".encode("utf-8"))
+    if checksum.hexdigest() != TREE_SHA256[key]:
+        raise ValueError(f"Unexpected source tree at {root}. Use a fresh COMPUTECHECK_WORK directory.")
 
 
 def source(work: Path, key: str) -> Path:
@@ -40,8 +62,11 @@ def source(work: Path, key: str) -> Path:
         url = f"https://codeload.github.com/CrispStrobe/{project}/tar.gz/{revision}"
         with tempfile.TemporaryDirectory(dir=cache) as tmp:
             part = Path(tmp) / "download"
-            with urllib.request.urlopen(url, timeout=90) as response, part.open("wb") as f:
-                shutil.copyfileobj(response, f)
+            try:
+                with urllib.request.urlopen(url, timeout=90) as response, part.open("wb") as f:
+                    shutil.copyfileobj(response, f)
+            except HTTPException as exc:
+                raise RuntimeError(f"Interrupted download from {url}. {exc}") from exc
             if digest(part) != expected:
                 raise ValueError(f"SHA-256 mismatch for {url}")
             part.replace(archive)
@@ -50,6 +75,7 @@ def source(work: Path, key: str) -> Path:
 
     dest = work / revision
     if dest.is_dir():
+        verify_tree(dest, key)
         return dest
     with tempfile.TemporaryDirectory(dir=work) as tmp:
         root = Path(tmp) / "srcroot"
@@ -66,6 +92,7 @@ def source(work: Path, key: str) -> Path:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with tar.extractfile(member) as src, target.open("wb") as dst:
                     shutil.copyfileobj(src, dst)
+        verify_tree(root, key)
         root.rename(dest)
     return dest
 

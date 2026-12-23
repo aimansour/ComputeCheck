@@ -1,0 +1,52 @@
+name: ComputeCheck
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Python 3.10 and reference evidence
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.10"
+      - run: python3 -m unittest discover -s tests -v
+
+  replay:
+    name: Build both revisions and measure 48 trials
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run a fresh CPU experiment
+        shell: bash
+        run: |
+          mkdir -p out
+          python3 -m computecheck reproduce --output out/report.json | tee out/report.txt
+      - name: Validate the live evidence and exercise both exit codes
+        env:
+          COMPUTECHECK_REPORT: out/report.json
+          COMPUTECHECK_LIVE: "1"
+        run: python3 -m unittest discover -s tests -v
+      - name: Collect the build log
+        if: always()
+        run: if test -f .computecheck/build.log; then cp .computecheck/build.log out/; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: cpu-evidence
+          path: out/
+          if-no-files-found: warn

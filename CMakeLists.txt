@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.18)
 project(ComputeCheck LANGUAGES C CXX)
+file(WRITE "${CMAKE_BINARY_DIR}/toolchain.txt"
+    "${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}\n${CMAKE_VERSION}\n")
 
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
     message(FATAL_ERROR "The CrispASR probe requires Linux or WSL2")

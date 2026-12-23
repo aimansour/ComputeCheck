@@ -45,7 +45,7 @@ Each value below was observed in **all three trials** of that condition. A reque
 
 The clearest evidence comes from the request for three. Before the fix, three threads ran on the configured fallback and **four ran on the primary**. After the fix, CrispASR discarded the extra CPU and **three ran on the primary**. Explicit CPU selection worked throughout. The [method](docs/method.md) explains how the probe distinguishes these handles.
 
-**Reference run.** A [clean checkout](https://github.com/aimansour/ComputeCheck/tree/273a423ddef06ca1f75a142c9ead42cbd1ccc32b) on Ubuntu 26.04.1 under WSL2 completed 16 conditions, 48 fresh processes and 72 checked graphs. Download and build took 111.386 seconds with two build jobs. All probes together took 0.611 seconds including process startup. The host exposed eight logical CPUs on an Intel Xeon E5-1620 v3 with Python 3.14.4, CMake 3.31.10 and GCC 15.2.0.
+**Reference run.** A [clean checkout](https://github.com/aimansour/ComputeCheck/tree/8ac568eb5c1f0056eb38b76d7bbd30b2c5f2b808) on Ubuntu 26.04.1 under WSL2 completed 16 conditions, 48 fresh processes and 72 checked graphs. Download and build took 114.532 seconds with two build jobs. All probes together took 0.862 seconds including process startup. The host exposed eight logical CPUs on an Intel Xeon E5-1620 v3 with Python 3.14.4, CMake 3.31.10 and GCC 15.2.0.
 
 These times measure the cost of running this check. Thread participation alone cannot quantify transcription speed, physical core utilization or savings on a compute budget. The current experiment exercises backend selection before model loading. It does not transcribe audio.
 

@@ -1,6 +1,6 @@
 # ComputeCheck CPU preflight implementation plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+This document records the original implementation sequence. See the [experiment results](../../../README.md#what-changed-on-the-cpu) and [verification runs](https://github.com/aimansour/ComputeCheck/actions/workflows/check.yml) for the evidence.
 
 **Goal:** Give reviewers a one-command CPU experiment that catches CrispASR #706 on its parent and verifies the repair.
 
@@ -33,11 +33,11 @@
 
 **Interface:** `assess(expected: int, measurements: list[int], repeats: int) -> str`. Return `match`, `mismatch` or `inconclusive` from observed values alone.
 
-- [ ] Test `assess(3, [4,4], 2) == "mismatch"`, `assess(4, [4,4], 2) == "match"` and incomplete, nonpositive, boolean or conflicting counts as inconclusive.
-- [ ] Run `python3 -m unittest discover -s tests` and confirm failure on the missing module.
-- [ ] Implement the decision function. Require complete, positive and stable integer measurements.
-- [ ] Re-run the suite and require all tests to pass.
-- [ ] Commit the core and tests by path.
+- Test `assess(3, [4,4], 2) == "mismatch"`, `assess(4, [4,4], 2) == "match"` and incomplete, nonpositive, boolean or conflicting counts as inconclusive.
+- Run `python3 -m unittest discover -s tests` and confirm failure on the missing module.
+- Implement the decision function. Require complete, positive and stable integer measurements.
+- Re-run the suite and require all tests to pass.
+- Commit the core and tests by path.
 
 ### Task 2. Native measurement and adapter
 
@@ -45,11 +45,11 @@
 
 **Interface:** `build(work: Path, jobs: int) -> dict[str, Path]` maps before and after to executables. `measure(binary: Path, mode: str, requested: int) -> dict` returns validated evidence including `observed` and `handles`.
 
-- [ ] Write checks for `[3,4] -> 4`, `[4,3] -> 3`, wrong handle count, invalid arithmetic, duplicate participation and malformed output. Add a live integration check for both binaries on the same host.
-- [ ] Confirm the adapter and live cases fail before implementation.
-- [ ] Pin source inputs and build the two CPU binaries. Wrap backend release. Check graph status, arithmetic, task indices, reported team size and distinct thread IDs. Require two handles for automatic selection and one for explicit CPU.
-- [ ] Run the adapter tests and native probe. Require automatic 3 to produce 4 then 3, and explicit 3 to produce 3 on each.
-- [ ] Commit the native code, adapter and checks by path.
+- Write checks for `[3,4] -> 4`, `[4,3] -> 3`, wrong handle count, invalid arithmetic, duplicate participation and malformed output. Add a live integration check for both binaries on the same host.
+- Confirm the adapter and live cases fail before implementation.
+- Pin source inputs and build the two CPU binaries. Wrap backend release. Check graph status, arithmetic, task indices, reported team size and distinct thread IDs. Require two handles for automatic selection and one for explicit CPU.
+- Run the adapter tests and native probe. Require automatic 3 to produce 4 then 3, and explicit 3 to produce 3 on each.
+- Commit the native code, adapter and checks by path.
 
 ### Task 3. Experiment, reports and CLI
 
@@ -57,18 +57,18 @@
 
 **Interface:** `python3 -m computecheck reproduce` verifies the historical pair. `python3 -m computecheck check --revision before|after` gates one revision. Accept `--format json`, `--output PATH`, `--jobs N` and `--repeats N`.
 
-- [ ] Test missing records, an incorrect control, a fixed build with the wrong count, a clean parent, an interrupted build and text/JSON equivalence. Verify exit codes 0, 1 and 2.
-- [ ] Run the suite and confirm failures for missing CLI behavior.
-- [ ] Implement the full matrix, evaluate all cells with `assess` and require exactly the three historical mismatches in a successful reproduction. Record provenance, timings and every trial. Keep diagnostics on stderr.
-- [ ] Run the full suite and both real single-revision checks. Expect 1 for before, 0 for after, and 0 for the pair.
-- [ ] Commit the CLI and tests.
+- Test missing records, an incorrect control, a fixed build with the wrong count, a clean parent, an interrupted build and text/JSON equivalence. Verify exit codes 0, 1 and 2.
+- Run the suite and confirm failures for missing CLI behavior.
+- Implement the full matrix, evaluate all cells with `assess` and require exactly the three historical mismatches in a successful reproduction. Record provenance, timings and every trial. Keep diagnostics on stderr.
+- Run the full suite and both real single-revision checks. Expect 1 for before, 0 for after, and 0 for the pair.
+- Commit the CLI and tests.
 
 ### Task 4. Independent reproduction and publication
 
 **Files:** `.github/workflows/check.yml`, `README.md`, `LICENSE`, `evidence/`, `tests/test_evidence.py`.
 
-- [ ] Write independent assertions for a complete report with all 16 conditions, raw trials, matching counts, pinned revisions and measured durations. Confirm failure without a report.
-- [ ] Run from a clean build, verify the JSON and generate the accompanying text from that run. Add CI that exercises the live path without local caches.
-- [ ] Document the exact environment, observations, scope, failure semantics, extension points and limits. Include the MIT license and attribution.
-- [ ] Run all tests and review the complete branch. Publish the approved repository and verify a fresh hosted run in Actions. Distinguish the hosted result from the local measurements.
-- [ ] Verify the public URL, clean tree, commit attribution, and absence of private inputs.
+- Write independent assertions for a complete report with all 16 conditions, raw trials, matching counts, pinned revisions and measured durations. Confirm failure without a report.
+- Run from a clean build, verify the JSON and generate the accompanying text from that run. Add CI that exercises the live path without local caches.
+- Document the exact environment, observations, scope, failure semantics, extension points and limits. Include the MIT license and attribution.
+- Run all tests and review the complete branch. Publish the approved repository and verify a fresh hosted run in Actions. Distinguish the hosted result from the local measurements.
+- Verify the public URL, clean tree, commit attribution, and absence of private inputs.

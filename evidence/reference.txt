@@ -19,8 +19,8 @@ after, cpu. Requested 1. Expected 1. Observed 1, 1, 1. match.
 after, cpu. Requested 3. Expected 3. Observed 3, 3, 3. match.
 after, cpu. Requested 8. Expected 8. Observed 8, 8, 8. match.
 after, cpu. Requested 0. Expected 4. Observed 4, 4, 4. match.
-Setup took 111.386 seconds. All probes took 0.611 seconds including process startup.
-Started 2026-12-23T09:47:26+00:00. Linux 6.18.58.1-microsoft-standard-WSL2. Intel(R) Xeon(R) CPU E5-1620 v3 @ 3.50GHz. 8 logical CPUs available.
+Setup took 114.532 seconds. All probes took 0.862 seconds including process startup.
+Started 2026-12-23T09:54:58+00:00. Linux 6.18.58.1-microsoft-standard-WSL2. Intel(R) Xeon(R) CPU E5-1620 v3 @ 3.50GHz. 8 logical CPUs available.
 Python 3.14.4. CMake 3.31.10. GNU 15.2.0.
 Before source commit 1d447874d9d67e5938875db848feaf44797a4101.
 After source commit c4ade0fd565b02de066645358c04f9933e9b1fb7.
